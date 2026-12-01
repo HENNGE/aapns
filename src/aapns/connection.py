@@ -82,6 +82,7 @@ class Connection:
     channels: Dict[int, Channel] = field(default_factory=dict)
     reader: asyncio.Task = field(init=False)
     writer: asyncio.Task = field(init=False)
+    pinger: asyncio.TimerHandle = field(init=False)
     closing: bool = False
     closed: bool = False
     outcome: Optional[str] = None
@@ -181,6 +182,15 @@ class Connection:
         self.should_write.set()
         self.reader = create_task(self.background_read(), name="bg-read")
         self.writer = create_task(self.background_write(), name="bg-write")
+        self.pinger = asyncio.get_running_loop().call_later(PING_INTERVAL, self.ping)
+
+    def ping(self):
+        """Send HTTP/2 PING and schedule the next one"""
+        if self.closing or self.closed:
+            return
+        self.protocol.ping(b"\0" * 8)
+        self.should_write.set()
+        self.pinger = asyncio.get_running_loop().call_later(PING_INTERVAL, self.ping)
 
     async def post(self, request: "Request") -> "Response":
         """Post the `request` on the connection"""
@@ -387,9 +397,6 @@ class Connection:
                 channel.wakeup.set()
 
     async def background_write(self):
-        loop = asyncio.get_running_loop()
-        next_ping = loop.time() + PING_INTERVAL
-        timer = loop.call_later(PING_INTERVAL, self.should_write.set)
         try:
             while not self.closed:
                 data = None
@@ -397,12 +404,6 @@ class Connection:
                 while not data:
                     if self.closed:
                         return
-
-                    if loop.time() >= next_ping:
-                        next_ping = loop.time() + PING_INTERVAL
-                        timer = loop.call_later(PING_INTERVAL, self.should_write.set)
-                        if not self.closing:
-                            self.protocol.ping(b"\0" * 8)
 
                     if data := self.protocol.data_to_send():
                         self.write_stream.write(data)
@@ -419,7 +420,7 @@ class Connection:
         except Exception:
             logger.exception("background write task died")
         finally:
-            timer.cancel()
+            self.pinger.cancel()
             self.closing = self.closed = True
 
 
