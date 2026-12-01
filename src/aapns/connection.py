@@ -162,12 +162,12 @@ class Connection:
 
         sock = write_stream.get_extra_info("socket")
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-        for name, value in (
-            ("TCP_KEEPIDLE", TCP_KEEPALIVE_IDLE),
-            ("TCP_KEEPINTVL", TCP_KEEPALIVE_INTERVAL),
-            ("TCP_KEEPCNT", TCP_KEEPALIVE_COUNT),
-            ("TCP_USER_TIMEOUT", TCP_USER_TIMEOUT * 1000),
-        ):
+        for name, value in {
+            "TCP_KEEPIDLE": TCP_KEEPALIVE_IDLE,
+            "TCP_KEEPINTVL": TCP_KEEPALIVE_INTERVAL,
+            "TCP_KEEPCNT": TCP_KEEPALIVE_COUNT,
+            "TCP_USER_TIMEOUT": TCP_USER_TIMEOUT * 1000,
+        }.items():
             # Not all options are available on all platforms
             if hasattr(socket, name):
                 sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, name), value)
