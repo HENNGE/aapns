@@ -1,3 +1,4 @@
+import asyncio
 import errno
 import socket
 import ssl
@@ -5,6 +6,7 @@ from unittest.mock import AsyncMock, Mock
 
 import h2.config
 import h2.connection
+import h2.events
 import pytest
 
 from aapns.connection import TCP_USER_TIMEOUT, Connection
@@ -88,3 +90,27 @@ def connection_failing_with(error):
     reader = Mock(read=AsyncMock(side_effect=error))
     writer = Mock(wait_closed=AsyncMock())
     return Connection("localhost", 1234, protocol, reader, writer)
+
+
+class IdleReader:
+    async def read(self, n):
+        await asyncio.Event().wait()
+
+
+@pytest.mark.parametrize("busy", (False, True))
+async def test_ping(monkeypatch, busy):
+    monkeypatch.setattr("aapns.connection.PING_INTERVAL", 0.05)
+    protocol = h2.connection.H2Connection(h2.config.H2Configuration(client_side=True))
+    protocol.initiate_connection()
+    writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+    conn = Connection("localhost", 1234, protocol, IdleReader(), writer)
+    for _ in range(10):
+        if busy:
+            conn.should_write.set()
+        await asyncio.sleep(0.01)
+    await conn.close()
+
+    server = h2.connection.H2Connection(h2.config.H2Configuration(client_side=False))
+    data = b"".join(call.args[0] for call in writer.write.call_args_list)
+    events = server.receive_data(data)
+    assert any(isinstance(e, h2.events.PingReceived) for e in events)

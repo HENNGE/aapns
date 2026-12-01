@@ -45,6 +45,8 @@ TCP_KEEPALIVE_INTERVAL = 10
 TCP_KEEPALIVE_COUNT = 3
 # Busy connection: give up if sent data is not acknowledged in 30s
 TCP_USER_TIMEOUT = 30
+# Apple recommends HTTP/2 PING after an hour of inactivity, send it every hour
+PING_INTERVAL = 60 * 60
 logger = getLogger(__package__)
 
 
@@ -385,6 +387,9 @@ class Connection:
                 channel.wakeup.set()
 
     async def background_write(self):
+        loop = asyncio.get_running_loop()
+        next_ping = loop.time() + PING_INTERVAL
+        timer = loop.call_later(PING_INTERVAL, self.should_write.set)
         try:
             while not self.closed:
                 data = None
@@ -392,6 +397,12 @@ class Connection:
                 while not data:
                     if self.closed:
                         return
+
+                    if loop.time() >= next_ping:
+                        next_ping = loop.time() + PING_INTERVAL
+                        timer = loop.call_later(PING_INTERVAL, self.should_write.set)
+                        if not self.closing:
+                            self.protocol.ping(b"\0" * 8)
 
                     if data := self.protocol.data_to_send():
                         self.write_stream.write(data)
@@ -408,6 +419,7 @@ class Connection:
         except Exception:
             logger.exception("background write task died")
         finally:
+            timer.cancel()
             self.closing = self.closed = True
 
 
