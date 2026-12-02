@@ -1,6 +1,6 @@
 [project]
 name = "aapns"
-version = "23.7"
+version = "26.12"
 description = "Asynchronous Apple Push Notification Service Client"
 authors = [
   {name = "Jonas Obrist", email = "jonas.obrist@hennge.com"},
