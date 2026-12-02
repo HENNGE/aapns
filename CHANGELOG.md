@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.12
+
+* Detect silently dropped connections: enable TCP keepalive and `TCP_USER_TIMEOUT`, and send an HTTP/2 PING every hour on each connection.
+* Network errors such as `ETIMEDOUT` and `EHOSTUNREACH` now close the connection quietly instead of logging "background read task died".
+* Migrate build tooling from poetry to uv.
+
 ## 23.7
 
 * Add support for time sensitive notifications.

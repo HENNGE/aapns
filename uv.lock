@@ -11,7 +11,7 @@ resolution-markers = [
 
 [[package]]
 name = "aapns"
-version = "23.7"
+version = "26.12"
 source = { editable = "." }
 dependencies = [
     { name = "attrs" },
