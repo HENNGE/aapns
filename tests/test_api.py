@@ -66,3 +66,38 @@ async def test_request_too_large(push_type, inner_body_size, allowed):
         context = pytest.raises(ValueError)
     with context:
         await api.send_notification("token", notification)
+
+
+@dataclass
+class RecordingPool:
+    last_request: Request = None  # type: ignore[assignment]
+
+    async def post(self, request: Request) -> Response:
+        self.last_request = request
+        return Response(code=200, header={"apns-id": "test-apns-id"}, data=None)
+
+    async def close(self):
+        pass
+
+
+async def test_apns_expiration_header_zero_is_sent():
+    pool = RecordingPool()
+    api = APNS(pool)
+    notification = Notification(alert=Alert(body="hello"))
+
+    await api.send_notification("token", notification, expiration=0)
+
+    headers = dict(pool.last_request.header)
+    assert headers["apns-expiration"] == "0"
+
+
+async def test_apns_expiration_header_positive_and_none():
+    pool = RecordingPool()
+    api = APNS(pool)
+    notification = Notification(alert=Alert(body="hello"))
+
+    await api.send_notification("token", notification, expiration=1700000000)
+    assert dict(pool.last_request.header)["apns-expiration"] == "1700000000"
+
+    await api.send_notification("token", notification, expiration=None)
+    assert "apns-expiration" not in dict(pool.last_request.header)
