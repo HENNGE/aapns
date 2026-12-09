@@ -183,7 +183,7 @@ class APNS(APNSBaseClient):
                 "apns-priority": str(priority.value),
                 "apns-push-type": notification.push_type.value,
                 **({"apns-id": apns_id} if apns_id else {}),
-                **({"apns-expiration": str(expiration)} if expiration else {}),
+                **({"apns-expiration": str(expiration)} if expiration is not None else {}),
                 **({"apns-topic": topic} if topic else {}),
                 **({"apns-collapse-id": collapse_id} if collapse_id else {}),
                 **({"interruption-level": "time-sensitive"} if time_sensitive else {}),
